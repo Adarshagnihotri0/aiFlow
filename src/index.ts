@@ -1,20 +1,21 @@
 import 'dotenv/config';
 import app from './server';
 import { startTelegramPolling } from './telegram-polling';
+import { logger } from './utils/logger';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 
-async function start(): Promise<void> {
+function start(): void {
   app.listen(PORT, () => {
-    console.log('');
-    console.log('  Bedrock proxy running');
-    console.log(`  http://localhost:${PORT}`);
-    console.log('');
-    console.log('  To use with Claude Code:');
-    console.log(`    export ANTHROPIC_BASE_URL=http://localhost:${PORT}`);
-    console.log('    export ANTHROPIC_API_KEY=dummy');
-    console.log('    claude');
-    console.log('');
+    logger.info('');
+    logger.info('  Bedrock proxy running');
+    logger.info(`  http://localhost:${PORT}`);
+    logger.info('');
+    logger.info('  To use with Claude Code:');
+    logger.info(`    export ANTHROPIC_BASE_URL=http://localhost:${PORT}`);
+    logger.info('    export ANTHROPIC_API_KEY=dummy');
+    logger.info('    claude');
+    logger.info('');
   });
 
   // Inbound Telegram chat is a separate opt-in from outbound proxy forwarding.
@@ -25,18 +26,15 @@ async function start(): Promise<void> {
   }
 }
 
-void start().catch((error) => {
-  console.error('Failed to start proxy:', error);
-  process.exit(1);
-});
+start();
 
 // Handle shutdown gracefully
 process.on('SIGINT', () => {
-  console.log('\n[Telegram] Shutting down...');
+  logger.info('\n[Telegram] Shutting down...');
   process.exit(0);
 });
 
 process.on('SIGTERM', () => {
-  console.log('\n[Telegram] Shutting down...');
+  logger.info('\n[Telegram] Shutting down...');
   process.exit(0);
 }); 

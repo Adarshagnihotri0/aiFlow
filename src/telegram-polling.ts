@@ -1,11 +1,12 @@
 import https from 'https';
-import { STATIC_MODEL_ID } from './adapters';
+import { STATIC_MODEL_ID } from './models';
 import { forwardTelegramThreadText } from './services/telegram-forwarder';
 import {
   createPendingWork, PendingWork, resolveWorkspace, runWorkspaceAgent, runWorkspaceCheck, workspaceFingerprint,
 } from './services/workspace-agent';
 import { actionHelp, handleActionMessage, readActionCursor, recordActionCursor } from './services/telegram-action-inbox';
 import { TelegramInference } from './services/telegram-inference';
+import { logger } from './utils/logger';
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
@@ -225,7 +226,8 @@ async function processWorkspaceCommand(
 // Restored HEAD workspace-agent flow. It is deliberately separate from the durable action inbox.
 // Called only after creator authorization in handleTelegramMessage.
 async function processLegacyWorkspaceCommand(command: string, argument: string, message: TelegramMessage): Promise<string> {
-  const ownerId = message.from!.id!;
+  const ownerId = message.from?.id;
+  if (ownerId === undefined) return 'Action access denied.';
   const threadId = message.message_thread_id;
   if (threadId === undefined) return 'Run project commands inside a configured workspace topic.';
   for (const [token, pending] of pendingWork) {
@@ -327,11 +329,11 @@ export async function handleTelegramMessage(message: TelegramMessage, updateId: 
 export async function startTelegramPolling(): Promise<void> {
   if (pollingStarted) return;
   if (!TELEGRAM_ENABLED) {
-    console.log('[Telegram] Inbound polling disabled by TELEGRAM_ENABLED=false');
+    logger.info('[Telegram] Inbound polling disabled by TELEGRAM_ENABLED=false');
     return;
   }
   if (!TOKEN || !CHAT_ID) {
-    console.log('[Telegram] Inbound polling disabled: bot token and chat ID are required');
+    logger.info('[Telegram] Inbound polling disabled: bot token and chat ID are required');
     return;
   }
   pollingStarted = true;
@@ -342,9 +344,9 @@ export async function startTelegramPolling(): Promise<void> {
     await recordActionCursor(lastUpdateId);
   }
   await registerCommands();
-  console.log('[Telegram] Single-consumer polling started; inbox queue-only; legacy workspace commands creator-only');
+  logger.info('[Telegram] Single-consumer polling started; inbox queue-only; legacy workspace commands creator-only');
 
-  while (true) {
+  for (;;) {
     const updates = await getUpdates();
     for (const update of updates) {
       lastUpdateId = Math.max(lastUpdateId, update.update_id);
@@ -358,7 +360,7 @@ export async function startTelegramPolling(): Promise<void> {
         const response = await handleTelegramMessage(message, update.update_id);
         if (response !== undefined) {
           await forwardTelegramThreadText('Hopper', response, message.message_thread_id);
-          console.log('[Telegram] Authorized response processed');
+          logger.info('[Telegram] Authorized response processed');
         }
       } finally {
         isProcessing = false;

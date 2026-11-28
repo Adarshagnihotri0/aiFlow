@@ -1,7 +1,8 @@
+import { logger } from './utils/logger';
 import express from 'express';
 import { invokeModel, invokeModelStream, invokeModelOpenAI, invokeModelStreamOpenAI } from './bedrock';
 import { invokeModel as invokeModelAzure, invokeModelStream as invokeModelStreamAzure, invokeModelOpenAI as invokeModelOpenAIAzure, invokeModelStreamOpenAI as invokeModelStreamOpenAIAzure } from './azure-client';
-import { AVAILABLE_MODELS, STATIC_MODEL_ID } from './adapters';
+import { AVAILABLE_MODELS, STATIC_MODEL_ID } from './models';
 import { shouldUseOpenRouter, invokeOpenRouter, invokeOpenRouterStream, invokeOpenRouterAnthropic, invokeOpenRouterAnthropicStream } from './openrouter-client';
 import {
   beginAssistantStream,
@@ -19,11 +20,39 @@ function shouldUseAzure(model: string | undefined): boolean {
 }
 
 function httpStatusFromError(err: unknown): number {
+  const explicit = (err as { status?: unknown })?.status;
+  if (typeof explicit === 'number' && explicit >= 400 && explicit <= 599) return explicit;
   const message = err instanceof Error ? err.message : String(err);
   const match = message.match(/\b(?:error|stream error)\s+(\d{3})\b/i);
   const status = match ? Number(match[1]) : 500;
   if (!Number.isInteger(status) || status < 400 || status > 599) return 500;
   return status;
+}
+
+/**
+ * Report an upstream failure in the client's own protocol. 429s become rate-limit errors
+ * with Retry-After so agents back off. If a stream had already started, the status line is
+ * gone: Anthropic clients get an SSE `error` event, then the stream is closed.
+ */
+function sendProxyError(res: express.Response, err: unknown, format: 'anthropic' | 'openai'): void {
+  const status = httpStatusFromError(err);
+  const message = err instanceof Error ? err.message : String(err);
+  const type = status === 429 ? 'rate_limit_error' : 'proxy_error';
+  logger.error('proxy error', { status, message });
+
+  if (res.headersSent) {
+    if (format === 'anthropic') {
+      res.write(`event: error\ndata: ${JSON.stringify({ type: 'error', error: { type, message } })}\n\n`);
+    }
+    res.end();
+    return;
+  }
+  if (status === 429) res.setHeader('Retry-After', '2');
+  if (format === 'anthropic') {
+    res.status(status).json({ type: 'error', error: { type, message } });
+  } else {
+    res.status(status).json({ error: { message, type, code: status } });
+  }
 }
 
 async function forwardLiveStream(
@@ -32,7 +61,7 @@ async function forwardLiveStream(
 ): Promise<void> {
   const telegramStream = beginAssistantStream(metadata);
   try {
-    const responseText = await invoke(telegramStream.append);
+    const responseText = await invoke((text) => telegramStream.append(text));
     await telegramStream.finish(responseText.join(''));
   } catch (error) {
     await telegramStream.finish();
@@ -44,16 +73,9 @@ const app = express();
 installLanClipboardRoutes(app);
 app.use(express.json({ limit: '10mb' }));
 
-// ── Request Traffic Logger (CRITICAL FOR DEBUGGING) ───────────────────────────
-app.use((req, res, next) => {
-  const timestamp = new Date().toISOString();
-  console.log(`\n[${timestamp}] 📥 INCOMING REQUEST:`);
-  console.log(`  Method: ${req.method}`);
-  console.log(`  URL: ${req.url}`);
-  console.log(`  IP: ${req.ip}`);
-  if (req.body && Object.keys(req.body).length > 0) {
-    console.log(`  Body preview:`, JSON.stringify(req.body).substring(0, 200));
-  }
+// ── Request log (metadata only: bodies carry prompts and must not be logged) ──
+app.use((req, _res, next) => {
+  logger.debug('request', { method: req.method, url: req.url, ip: req.ip });
   next();
 });
 
@@ -76,7 +98,7 @@ app.post('/v1/messages', async (req, res) => {
     const useAzure = shouldUseAzure(model);
     const useOpenRouter = shouldUseOpenRouter(model);
 
-    console.log(`[${new Date().toISOString()}] anthropic ${isStream ? 'stream' : 'sync '} → ${model || STATIC_MODEL_ID} ${useAzure ? '(Azure)' : useOpenRouter ? '(OpenRouter)' : '(Bedrock)'}`);
+    logger.info(`[${new Date().toISOString()}] anthropic ${isStream ? 'stream' : 'sync '} → ${model || STATIC_MODEL_ID} ${useAzure ? '(Azure)' : useOpenRouter ? '(OpenRouter)' : '(Bedrock)'}`);
 
     const provider = useAzure ? 'Azure' : useOpenRouter ? 'OpenRouter' : 'Bedrock';
     const metadata = { model: model || STATIC_MODEL_ID, route: `/v1/messages (${provider})` };
@@ -111,19 +133,7 @@ app.post('/v1/messages', async (req, res) => {
       }
     }
   } catch (err: unknown) {
-    const status = httpStatusFromError(err);
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('Proxy error:', message);
-    if (status === 429) {
-      res.setHeader('Retry-After', '2');
-    }
-    res.status(status).json({
-      type: 'error',
-      error: {
-        type: status === 429 ? 'rate_limit_error' : 'proxy_error',
-        message,
-      },
-    });
+    sendProxyError(res, err, 'anthropic');
   }
 });
 
@@ -132,10 +142,10 @@ app.post('/v1/completions', async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>;
     const prompt = typeof body['prompt'] === 'string' ? body['prompt'] : '';
-    const chatBody = { ...body, messages: [{ role: 'user', content: prompt }] } as any;
+    const chatBody: Record<string, unknown> = { ...body, messages: [{ role: 'user', content: prompt }] };
     const isStream = chatBody['stream'] === true;
 
-    console.log(`[${new Date().toISOString()}] legacy   ${isStream ? 'stream' : 'sync '} → ${STATIC_MODEL_ID}`);
+    logger.info(`[${new Date().toISOString()}] legacy   ${isStream ? 'stream' : 'sync '} → ${STATIC_MODEL_ID}`);
 
     const metadata = { model: String(chatBody['model'] || STATIC_MODEL_ID), route: '/v1/completions (Bedrock)' };
     forwardUserPrompt(chatBody, metadata);
@@ -148,19 +158,7 @@ app.post('/v1/completions', async (req, res) => {
       res.json(result);
     }
   } catch (err: unknown) {
-    const status = httpStatusFromError(err);
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('Proxy error:', message);
-    if (status === 429) {
-      res.setHeader('Retry-After', '2');
-    }
-    res.status(status).json({
-      error: {
-        message,
-        type: status === 429 ? 'rate_limit_error' : 'proxy_error',
-        code: status,
-      },
-    });
+    sendProxyError(res, err, 'openai');
   }
 });
 
@@ -173,7 +171,7 @@ app.post('/v1/chat/completions', async (req, res) => {
     const useAzure = shouldUseAzure(model);
     const useOpenRouter = shouldUseOpenRouter(model);
 
-    console.log(`[${new Date().toISOString()}] openai   ${isStream ? 'stream' : 'sync '} → ${model || STATIC_MODEL_ID} ${useAzure ? '(Azure)' : useOpenRouter ? '(OpenRouter)' : '(Mantle)'} (client: ${req.ip})`);
+    logger.info(`[${new Date().toISOString()}] openai   ${isStream ? 'stream' : 'sync '} → ${model || STATIC_MODEL_ID} ${useAzure ? '(Azure)' : useOpenRouter ? '(OpenRouter)' : '(Mantle)'} (client: ${req.ip})`);
 
     const provider = useAzure ? 'Azure' : useOpenRouter ? 'OpenRouter' : 'Bedrock';
     const metadata = { model: model || STATIC_MODEL_ID, route: `/v1/chat/completions (${provider})` };
@@ -214,19 +212,7 @@ app.post('/v1/chat/completions', async (req, res) => {
       }
     }
   } catch (err: unknown) {
-    const status = httpStatusFromError(err);
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('Proxy error:', message);
-    if (status === 429) {
-      res.setHeader('Retry-After', '2');
-    }
-    res.status(status).json({
-      error: {
-        message,
-        type: status === 429 ? 'rate_limit_error' : 'proxy_error',
-        code: status,
-      },
-    });
+    sendProxyError(res, err, 'openai');
   }
 });
 
@@ -312,7 +298,7 @@ app.post('/v1/responses', async (req, res) => {
     const useAzure = shouldUseAzure(model);
     const useOpenRouter = shouldUseOpenRouter(model);
 
-    console.log(`[${new Date().toISOString()}] responses ${isStream ? 'stream' : 'sync '} → ${model || STATIC_MODEL_ID} ${useAzure ? '(Azure)' : useOpenRouter ? '(OpenRouter)' : '(Mantle)'} (client: ${req.ip})`);
+    logger.info(`[${new Date().toISOString()}] responses ${isStream ? 'stream' : 'sync '} → ${model || STATIC_MODEL_ID} ${useAzure ? '(Azure)' : useOpenRouter ? '(OpenRouter)' : '(Mantle)'} (client: ${req.ip})`);
 
     const provider = useAzure ? 'Azure' : useOpenRouter ? 'OpenRouter' : 'Bedrock';
     const metadata = { model: model || STATIC_MODEL_ID, route: `/v1/responses (${provider})` };
@@ -353,19 +339,7 @@ app.post('/v1/responses', async (req, res) => {
       }
     }
   } catch (err: unknown) {
-    const status = httpStatusFromError(err);
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('Proxy error:', message);
-    if (status === 429) {
-      res.setHeader('Retry-After', '2');
-    }
-    res.status(status).json({
-      error: {
-        message,
-        type: status === 429 ? 'rate_limit_error' : 'proxy_error',
-        code: status,
-      },
-    });
+    sendProxyError(res, err, 'openai');
   }
 });
 

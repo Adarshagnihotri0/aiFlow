@@ -121,9 +121,9 @@ export async function handleActionMessage(message: ActionMessage, options: Inbox
 }
 
 export async function readActionCursor(file = defaultFile): Promise<number> {
-  return withTelegramState<State, number>(file, () => ({ version: 1, lastUpdate: 0, actions: [] }), async state => {
+  return withTelegramState<State, number>(file, () => ({ version: 1, lastUpdate: 0, actions: [] }), state => {
     validateState(state);
-    return state.lastUpdate;
+    return Promise.resolve(state.lastUpdate);
   });
 }
 export async function recordActionCursor(updateId: number, file = defaultFile): Promise<void> {

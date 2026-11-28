@@ -5,8 +5,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
-    "build:notify": "npm run build",
-    "test": "npm run test:prompt-cache && npm run test:telegram",
+    "test": "npm run build && node --test --test-concurrency=1 scripts/test-translation.js && node scripts/test-prompt-cache.js && npm run test:telegram:run",
     "test:prompt-cache": "npm run build && node scripts/test-prompt-cache.js",
     "test:telegram": "npm run build && node --test --test-concurrency=1 scripts/test-telegram-actions.js scripts/test-telegram-progress.js scripts/test-telegram-integration.js scripts/test-telegram-briefing.js scripts/test-telegram-inference.js scripts/test-telegram-commands.js",
     "test:telegram-briefing": "npm run build && node --test scripts/test-telegram-briefing.js",
@@ -14,16 +13,16 @@
     "telegram:progress": "node scripts/telegram-progress.js",
     "telegram:actions": "node scripts/telegram-actions.js",
     "start": "node dist/index.js",
-    "dev": "nodemon src/index.ts",
-    "dev:notify": "npm run dev"
+    "dev": "nodemon --exec ts-node src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts --max-warnings 0",
+    "test:telegram:run": "node --test --test-concurrency=1 scripts/test-telegram-actions.js scripts/test-telegram-progress.js scripts/test-telegram-integration.js scripts/test-telegram-briefing.js scripts/test-telegram-inference.js scripts/test-telegram-commands.js"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-runtime": "^3.758.0",
     "@elevenlabs/elevenlabs-js": "^2.63.0",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "ioredis": "^5.11.1",
-    "nodemon": "^3.1.14",
     "pg": "^8.22.0",
     "uuid": "^14.0.1",
     "winston": "^3.19.0"
@@ -34,7 +33,14 @@
     "@types/node": "^20.14.0",
     "@types/pg": "^8.20.0",
     "@types/uuid": "^10.0.0",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "eslint": "^8.57.1",
+    "nodemon": "^3.1.14",
     "ts-node": "^10.9.2",
     "typescript": "^5.4.5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

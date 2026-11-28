@@ -42,7 +42,7 @@ function text(value: unknown, max = 240, diagram = false): string {
   // These are rejection guards, NOT guaranteed redaction. Producers must curate every field.
   if (redactSensitiveText(value) !== value
     || /\b(?:ASIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/.test(value)
-    || /(?:^|[\s("'=:,;\[\]{}])(?:\/|~[\\/]|[A-Za-z]:[\\/]|\\\\)/.test(value)
+    || /(?:^|[\s("'=:,;[\]{}])(?:\/|~[\\/]|[A-Za-z]:[\\/]|\\\\)/.test(value)
     || /(?:\.env\b|\.ssh\b|\.aws\b|\.copilot\b|\.\.[\\/]|[a-z][a-z0-9+.-]*:\/\/)/i.test(value)
     || /\b[^\s@]+@[^\s@]+\.[^\s@]+\b/.test(value)
     || /\b(?:latitude|longitude|lat|lon|lng|geohash|gps|location)\s*[:=]/i.test(value)
@@ -181,7 +181,8 @@ function validateState(state: State): void {
     runId(entry.run); sequence(entry.sequence);
     choice(entry.status, ['sending', 'delivered', 'uncertain']);
     const key = `${entry.run}:${entry.sequence}`;
-    if (keys.has(key) || !runs.has(entry.run) || entry.sequence > runs.get(entry.run)!
+    const runLimit = runs.get(entry.run);
+    if (keys.has(key) || runLimit === undefined || entry.sequence > runLimit
       || typeof entry.hash !== 'string' || !/^[a-f0-9]{64}$/.test(entry.hash)
       || !Number.isSafeInteger(entry.at) || entry.at < last
       || !Number.isInteger(entry.parts) || entry.parts < 1 || entry.parts > briefingLimits.parts

@@ -125,7 +125,7 @@ test('clear during pending inference does not resurrect cleared history', async 
 
 test('actual Bedrock call forwards optional signal and never reads/logs HTTP error bodies', async t => {
   const logs = [];
-  stub(t, '../dist/adapters', { STATIC_MODEL_ID: 'fixture-model' });
+  stub(t, '../dist/models', { STATIC_MODEL_ID: 'fixture-model' });
   stub(t, '../dist/utils/logger', { logger: { warn: () => {}, error: (...args) => logs.push(args) } });
   stub(t, '../dist/utils/redis-cache', {});
   stub(t, '../dist/utils/sound-notification', {});

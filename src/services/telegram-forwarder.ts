@@ -56,7 +56,7 @@ export function extractLatestUserText(body: Record<string, unknown>): string {
   const messages = body['messages'];
   if (Array.isArray(messages)) {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index];
+      const message: unknown = messages[index];
       if (!message || typeof message !== 'object') continue;
       const record = message as Record<string, unknown>;
       if (record['role'] === 'user') {
@@ -77,7 +77,7 @@ export function extractAssistantText(response: Record<string, unknown>): string 
 
   const choices = response['choices'];
   if (Array.isArray(choices)) {
-    const firstChoice = choices[0];
+    const firstChoice: unknown = choices[0];
     if (firstChoice && typeof firstChoice === 'object') {
       const message = (firstChoice as Record<string, unknown>)['message'];
       if (message && typeof message === 'object') {
@@ -99,7 +99,7 @@ export function redactSensitiveText(text: string): string {
       '[REDACTED_PRIVATE_KEY]',
     )
     .replace(/\b\d{8,12}:[A-Za-z0-9_-]{20,}\b/g, '[REDACTED_BOT_TOKEN]')
-    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED_AWS_KEY]')
     .replace(/\b(?:sk-(?:proj-)?|ghp_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{12,}\b/g, '[REDACTED_API_TOKEN]')
     .replace(/([a-z][a-z0-9+.-]*:\/\/[^:\s/@]+:)[^@\s/]+@/gi, '$1[REDACTED]@')
@@ -146,6 +146,7 @@ function formatInlineMarkdown(text: string): string {
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s.,!?;:)])/g, '$1<i>$2</i>')
     .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s.,!?;:)])/g, '$1<i>$2</i>');
 
+  // eslint-disable-next-line no-control-regex -- NUL-delimited placeholders cannot collide with user text
   return source.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => replacements[Number(index)] ?? '');
 }
 
@@ -432,7 +433,7 @@ export function beginAssistantStream(metadata: ChatForwardMetadata): AssistantSt
   if (!config) {
     return {
       append: () => undefined,
-      finish: async () => undefined,
+      finish: () => Promise.resolve(),
     };
   }
 

@@ -1,4 +1,5 @@
 import Redis from 'ioredis';
+import { logger } from './logger';
 
 let redis: Redis | null = null;
 
@@ -23,7 +24,7 @@ export function getRedisClient(): Redis | null {
       });
 
       redis.on('connect', () => {
-        console.log('✓ Redis connected');
+        logger.info('✓ Redis connected');
       });
     } catch (error) {
       console.error('Failed to initialize Redis:', error);
@@ -77,12 +78,11 @@ export async function cacheStreamResponse(
   const client = getRedisClient();
   if (!client) return;
 
-  // Initialize buffer if needed
-  if (!writeBuffer.has(requestId)) {
-    writeBuffer.set(requestId, { chunks: [], lastFlush: Date.now() });
+  let buffer = writeBuffer.get(requestId);
+  if (!buffer) {
+    buffer = { chunks: [], lastFlush: Date.now() };
+    writeBuffer.set(requestId, buffer);
   }
-
-  const buffer = writeBuffer.get(requestId)!;
   buffer.chunks.push(chunk);
 
   // Flush conditions:
@@ -139,7 +139,7 @@ export async function clearStreamCache(requestId: string): Promise<void> {
 
   try {
     await client.del(key);
-    console.log(`✓ Stream cache cleared: ${requestId}`);
+    logger.info(`✓ Stream cache cleared: ${requestId}`);
   } catch (error) {
     console.error('Failed to clear stream cache:', error);
   }
@@ -159,6 +159,6 @@ export async function closeRedis(): Promise<void> {
   if (redis) {
     await redis.quit();
     redis = null;
-    console.log('✓ Redis connection closed');
+    logger.info('✓ Redis connection closed');
   }
 }

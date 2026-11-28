@@ -1,10 +1,12 @@
 import { execFile } from 'child_process';
 import { randomBytes, timingSafeEqual } from 'crypto';
-import type { Express, NextFunction, Request, Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import { asyncHandler } from '../utils/async-handler';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
+import { logger } from '../utils/logger';
 
 const execFileAsync = promisify(execFile);
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -47,8 +49,8 @@ function tokenMatches(candidate: string, expected: string): boolean {
   return candidateBytes.length === expectedBytes.length && timingSafeEqual(candidateBytes, expectedBytes);
 }
 
-function requireClipboardAuth(tokenPromise: Promise<string>) {
-  return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+function requireClipboardAuth(tokenPromise: Promise<string>): RequestHandler {
+  return asyncHandler(async (request: Request, response: Response, next: NextFunction): Promise<void> => {
     if (!isPrivateClient(request)) {
       response.status(403).json({ error: 'Private LAN access only' });
       return;
@@ -60,8 +62,11 @@ function requireClipboardAuth(tokenPromise: Promise<string>) {
       return;
     }
     next();
-  };
+  });
 }
+
+// eslint-disable-next-line no-control-regex -- stripping control characters is the point
+const CONTROL_AND_PATH_CHARS = /[\u0000-\u001f/:]/g;
 
 function safeFilename(value: string): string {
   let decoded = 'clipboard-file';
@@ -70,7 +75,7 @@ function safeFilename(value: string): string {
   } catch {
     decoded = value;
   }
-  const basename = path.basename(decoded).replace(/[\u0000-\u001f/:]/g, '_').trim();
+  const basename = path.basename(decoded).replace(CONTROL_AND_PATH_CHARS, '_').trim();
   return basename || 'clipboard-file';
 }
 
@@ -173,7 +178,7 @@ if(pairingToken)void loadMacText();
 
 export function installLanClipboardRoutes(app: Express): void {
   if (process.platform !== 'darwin') {
-    console.log('[LAN Clipboard] Disabled: macOS is required');
+    logger.info('[LAN Clipboard] Disabled: macOS is required');
     return;
   }
 
@@ -194,7 +199,7 @@ export function installLanClipboardRoutes(app: Express): void {
   app.get(
     '/v1/clipboard/text',
     requireAuth,
-    async (_request: Request, response: Response) => {
+    asyncHandler(async (_request: Request, response: Response): Promise<void> => {
       try {
         const text = await readText();
         response.set('Cache-Control', 'no-store').json({ ok: true, type: 'text', text });
@@ -202,15 +207,16 @@ export function installLanClipboardRoutes(app: Express): void {
         console.error('[LAN Clipboard] Text read failed:', error);
         response.status(500).json({ error: 'Could not read the Mac clipboard' });
       }
-    },
+    }),
   );
 
   app.post(
     '/v1/clipboard/text',
     requireAuth,
     expressJsonBody(),
-    async (request: Request, response: Response) => {
-      const text = typeof request.body?.text === 'string' ? request.body.text : '';
+    asyncHandler(async (request: Request, response: Response): Promise<void> => {
+      const body = request.body as { text?: unknown } | undefined;
+      const text = typeof body?.text === 'string' ? body.text : '';
       if (!text || Buffer.byteLength(text) > MAX_UPLOAD_BYTES) {
         response.status(400).json({ error: 'Text is empty or exceeds 25 MB' });
         return;
@@ -222,14 +228,14 @@ export function installLanClipboardRoutes(app: Express): void {
         console.error('[LAN Clipboard] Text copy failed:', error);
         response.status(500).json({ error: 'Could not update the Mac clipboard' });
       }
-    },
+    }),
   );
 
   app.post(
     '/v1/clipboard/file',
     requireAuth,
     expressRawBody(),
-    async (request: Request, response: Response) => {
+    asyncHandler(async (request: Request, response: Response): Promise<void> => {
       if (!Buffer.isBuffer(request.body) || request.body.length === 0) {
         response.status(400).json({ error: 'File is empty' });
         return;
@@ -253,18 +259,16 @@ export function installLanClipboardRoutes(app: Express): void {
         console.error('[LAN Clipboard] File copy failed:', error);
         response.status(500).json({ error: 'Could not update the Mac clipboard' });
       }
-    },
+    }),
   );
 
-  console.log(`[LAN Clipboard] Ready at http://localhost:${process.env.PORT ?? '3000'}/clipboard`);
+  logger.info(`[LAN Clipboard] Ready at http://localhost:${process.env.PORT ?? '3000'}/clipboard`);
 }
 
-function expressJsonBody() {
-  const express = require('express') as typeof import('express');
+function expressJsonBody(): ReturnType<typeof express.json> {
   return express.json({ limit: MAX_UPLOAD_BYTES });
 }
 
-function expressRawBody() {
-  const express = require('express') as typeof import('express');
+function expressRawBody(): ReturnType<typeof express.raw> {
   return express.raw({ type: '*/*', limit: MAX_UPLOAD_BYTES });
 }

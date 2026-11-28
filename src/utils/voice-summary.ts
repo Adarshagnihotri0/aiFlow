@@ -1,5 +1,6 @@
 import { execFile } from 'child_process';
 import { ElevenLabsClient, play } from '@elevenlabs/elevenlabs-js';
+import { logger } from './logger';
 
 function speakWithMacOS(text: string): void {
   if (process.platform !== 'darwin') return;
@@ -18,10 +19,10 @@ if (process.env.ELEVENLABS_API_KEY) {
     apiKey: process.env.ELEVENLABS_API_KEY,
   });
   if (process.env.DEBUG_VOICE) {
-    console.log('[ElevenLabs] Client initialized with API key');
+    logger.info('[ElevenLabs] Client initialized with API key');
   }
 } else {
-  console.log('[ElevenLabs] No API key found, will use fallback');
+  logger.info('[ElevenLabs] No API key found, will use fallback');
 }
 
 // Voice ID for text-to-speech (Rachel voice)
@@ -45,7 +46,7 @@ export async function speakSummary(responseText: string, toolCalls: number = 0):
   // Fallback to macOS 'say' command if ElevenLabs API key not configured
   if (!elevenlabs) {
     if (process.env.DEBUG_VOICE) {
-      console.log('[ElevenLabs] Using fallback (macOS say command)');
+      logger.info('[ElevenLabs] Using fallback (macOS say command)');
     }
     speakWithMacOS(summary);
     return;
@@ -53,7 +54,7 @@ export async function speakSummary(responseText: string, toolCalls: number = 0):
 
   try {
     if (process.env.DEBUG_VOICE) {
-      console.log('[ElevenLabs] Converting text to speech:', summary.substring(0, 50) + '...');
+      logger.debug('[ElevenLabs] converting summary to speech', { chars: summary.length });
     }
     const audio = await elevenlabs.textToSpeech.convert(VOICE_ID, {
       text: summary,
@@ -63,7 +64,7 @@ export async function speakSummary(responseText: string, toolCalls: number = 0):
 
     await play(audio);
     if (process.env.DEBUG_VOICE) {
-      console.log('[ElevenLabs] Audio played successfully');
+      logger.info('[ElevenLabs] Audio played successfully');
     }
   } catch (error) {
     if (process.env.DEBUG_VOICE) {

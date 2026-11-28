@@ -15,7 +15,7 @@ async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'telegram-command-test-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const originalEnv = { ...process.env };
-  Object.assign(process.env, { TELEGRAM_BOT_TOKEN: 'fixture', TELEGRAM_CHAT_ID: '-100', TELEGRAM_ACTION_USER_IDS: '10', TELEGRAM_ENABLED: 'true' });
+  Object.assign(process.env, { TELEGRAM_BOT_TOKEN: 'fixture', TELEGRAM_CHAT_ID: '-100', TELEGRAM_ACTION_USER_IDS: '10', TELEGRAM_ENABLED: 'true', TELEGRAM_ACTION_WORKSPACE_ROOT: '/fixture/hopper' });
   t.after(() => { process.env = originalEnv; });
   t.mock.method(global, 'fetch', () => assert.fail('No live network'));
   t.mock.method(require('node:child_process'), 'spawn', () => assert.fail('No real workspace subprocess'));
@@ -59,7 +59,7 @@ async function fixture(t) {
     effects.push(['model', body]); assert.ok(signal instanceof AbortSignal);
     if (modelFailure) throw modelFailure; return { choices: [{ message: { content: 'Mock answer' } }] };
   } });
-  stub(t, '../dist/adapters', { STATIC_MODEL_ID: 'fixture-model' });
+  stub(t, '../dist/models', { STATIC_MODEL_ID: 'fixture-model' });
   const inbox = require('../dist/services/telegram-action-inbox'); const file = path.join(dir, 'actions.json');
   stub(t, '../dist/services/telegram-action-inbox', {
     ...inbox, handleActionMessage: (message, options) => {

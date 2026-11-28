@@ -7,6 +7,7 @@
 
 import { Pool } from 'pg';
 import 'dotenv/config';
+import { logger } from '../utils/logger';
 
 // Connection pool (singleton)
 let pool: Pool | null = null;
@@ -43,7 +44,7 @@ export function getPool(): Pool {
     });
 
     pool.on('connect', () => {
-      console.log('PostgreSQL connection established'); // eslint-disable-line no-console
+      logger.info('PostgreSQL connection established'); // eslint-disable-line no-console
     });
   }
 
@@ -57,6 +58,6 @@ export async function closePool(): Promise<void> {
   if (pool) {
     await pool.end();
     pool = null;
-    console.log('PostgreSQL pool closed'); // eslint-disable-line no-console
+    logger.info('PostgreSQL pool closed'); // eslint-disable-line no-console
   }
 }
