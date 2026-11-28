@@ -78,13 +78,13 @@ test('existing single poller routes approved actions only to durable inbox, neve
     },
   });
   stubModule(t, '../dist/services/workspace-agent', {
-    resolveWorkspace: async () => ({ root: '/Users/adarshagnihotri/Desktop/grasshopper/bitchat-android' }),
+    resolveWorkspace: async () => ({ root: '/fixture/hopper' }),
     runWorkspaceAgent: () => assert.fail('Legacy execution must not run'),
     runWorkspaceCheck: () => assert.fail('Legacy check must not run'),
   });
   stubModule(t, '../dist/bedrock', { invokeModelOpenAI: () => assert.fail('Actions must not invoke a model') });
   stubModule(t, '../dist/adapters', { STATIC_MODEL_ID: 'fixture-model' });
-  process.env.TELEGRAM_ACTION_USER_IDS = '10'; process.env.TELEGRAM_BOT_TOKEN = 'fixture';
+  process.env.TELEGRAM_ACTION_USER_IDS = '10'; process.env.TELEGRAM_ACTION_WORKSPACE_ROOT = '/fixture/hopper'; process.env.TELEGRAM_BOT_TOKEN = 'fixture';
   process.env.TELEGRAM_CHAT_ID = '-100'; process.env.TELEGRAM_ENABLED = 'true';
   const message = (update_id, text, user = 10) => ({ update_id, message: { message_id: update_id, chat: { id: -100 }, from: { id: user }, message_thread_id: 3, text } });
   mockTransport(t, (method, body) => {

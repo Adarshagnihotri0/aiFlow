@@ -210,8 +210,9 @@ async function processWorkspaceCommand(
   if (!(await isAuthorizedUser(message.from?.id))) return 'Action access denied.';
   const workspace = await resolveWorkspace(message.message_thread_id);
   if (!workspace) return 'This topic is not enabled for action intake.';
-  // This integration is intentionally scoped to Hopper, never another mapped repository.
-  if (workspace.root !== '/Users/adarshagnihotri/Desktop/grasshopper/bitchat-android') {
+  // Action intake is scoped to one explicitly configured workspace, never another mapped repository.
+  const allowedRoot = process.env.TELEGRAM_ACTION_WORKSPACE_ROOT;
+  if (!allowedRoot || workspace.root !== allowedRoot) {
     return 'This inbox supports only the configured Hopper workspace.';
   }
   return handleActionMessage({

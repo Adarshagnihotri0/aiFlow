@@ -1,15 +1,6 @@
-// Amazon Nova Pro — Amazon's own model, no marketplace subscription needed.
-// Best tool use + agentic capability in the Nova family.
-// Price: ~$0.80/1M input tokens. EOL: not announced.
-const region = process.env.AWS_REGION ?? 'ap-south-1';
-const profilePrefix = region.startsWith('eu-')
-  ? 'eu'
-  : region.startsWith('ap-')
-    ? 'apac'
-    : 'us';
-
-//export const STATIC_MODEL_ID = `${profilePrefix}.deepseek.v3.2`;
-export const STATIC_MODEL_ID = `zai.glm-5`
+// Default Bedrock model when a request names none. Override with BEDROCK_DEFAULT_MODEL
+// (e.g. a cross-region inference profile such as "apac.deepseek.v3.2").
+export const STATIC_MODEL_ID = process.env.BEDROCK_DEFAULT_MODEL ?? 'zai.glm-5';
 // ── Anthropic content block → Converse ContentBlock ─────────────────────────
 function toConverseContent(content: unknown) {
   if (typeof content === 'string') {

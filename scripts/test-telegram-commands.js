@@ -22,7 +22,7 @@ async function fixture(t) {
   const effects = []; const methods = []; const logs = [];
   t.mock.method(console, 'error', (...args) => logs.push(args));
   let now = 1000000; t.mock.method(Date, 'now', () => now);
-  const workspace = { name: 'Fixture', root: '/Users/adarshagnihotri/Desktop/grasshopper/bitchat-android', topicId: 3, checks: { build: { executable: '/fixture/build', args: [] } } };
+  const workspace = { name: 'Fixture', root: '/fixture/hopper', topicId: 3, checks: { build: { executable: '/fixture/build', args: [] } } };
   let binding = workspace; let fingerprint = 'initial'; let fingerprintHook; let failure; let membershipFailure = false;
   const creators = new Set([20]);
   t.mock.method(https, 'request', (options, callback) => {
