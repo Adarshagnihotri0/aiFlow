@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 640" width="1240" height="640" role="img" aria-labelledby="t d">
+  <title id="t">One gateway, any model</title>
+  <desc id="d">Claude Code, VS Code agents and OpenHands call aiFlow in Anthropic or OpenAI wire format. aiFlow routes by model name to AWS Bedrock Mantle, Azure OpenAI or OpenRouter; Claude models on Bedrock pass through natively, other models go through one shared Anthropic-OpenAI translator. Side effects never block the response: execution traces to Postgres, prompt-cache accounting, and a redacted mirror to Telegram.</desc>
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#59636e"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0969da"/></marker>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8250df"/></marker>
+  </defs>
+  <style>
+    .t{font:700 22px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#1f2328}
+    .h{font:600 16px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#1f2328}
+    .hs{font:600 14px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#1f2328}
+    .s{font:400 13px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#59636e}
+    .m{font:500 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#1f2328}
+    .z{font:600 12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#59636e;letter-spacing:.06em}
+    .l{font:600 12.5px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#0969da}
+    .lp{font:600 12.5px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#8250df}
+    .lk{font:600 12px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#59636e}
+  </style>
+  <rect x="1" y="1" width="1238" height="638" rx="18" fill="#fff" stroke="#d1d9e0"/>
+  <text x="40" y="52" class="t">One gateway, any model</text>
+  <text x="40" y="78" class="s">Agents keep speaking their own API. The model name picks the provider.</text>
+
+  <!-- clients -->
+  <text x="40" y="122" class="z">AGENTS, UNCHANGED</text>
+  <rect x="40" y="140" width="200" height="56" rx="10" fill="#fff" stroke="#d1d9e0"/>
+  <text x="140" y="164" text-anchor="middle" class="hs">Claude Code</text>
+  <text x="140" y="183" text-anchor="middle" class="m">Anthropic Messages</text>
+  <rect x="40" y="210" width="200" height="56" rx="10" fill="#fff" stroke="#d1d9e0"/>
+  <text x="140" y="234" text-anchor="middle" class="hs">VS Code agents</text>
+  <text x="140" y="253" text-anchor="middle" class="m">OpenAI Chat</text>
+  <rect x="40" y="280" width="200" height="56" rx="10" fill="#fff" stroke="#d1d9e0"/>
+  <text x="140" y="304" text-anchor="middle" class="hs">OpenHands</text>
+  <text x="140" y="323" text-anchor="middle" class="m">OpenAI Responses</text>
+
+  <line x1="240" y1="168" x2="296" y2="208" stroke="#59636e" stroke-width="2" marker-end="url(#g)"/>
+  <line x1="240" y1="238" x2="296" y2="238" stroke="#59636e" stroke-width="2" marker-end="url(#g)"/>
+  <line x1="240" y1="308" x2="296" y2="268" stroke="#59636e" stroke-width="2" marker-end="url(#g)"/>
+
+  <!-- aiFlow -->
+  <rect x="300" y="112" width="560" height="264" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-dasharray="7 6"/>
+  <text x="320" y="138" class="z">AIFLOW · EXPRESS</text>
+
+  <rect x="320" y="152" width="124" height="28" rx="6" fill="#fff" stroke="#d1d9e0"/><text x="382" y="171" text-anchor="middle" class="m">/v1/messages</text>
+  <rect x="450" y="152" width="170" height="28" rx="6" fill="#fff" stroke="#d1d9e0"/><text x="535" y="171" text-anchor="middle" class="m">/v1/chat/completions</text>
+  <rect x="626" y="152" width="114" height="28" rx="6" fill="#fff" stroke="#d1d9e0"/><text x="683" y="171" text-anchor="middle" class="m">/v1/responses</text>
+  <rect x="746" y="152" width="100" height="28" rx="6" fill="#fff" stroke="#d1d9e0"/><text x="796" y="171" text-anchor="middle" class="m">/v1/models</text>
+
+  <rect x="320" y="196" width="526" height="58" rx="10" fill="#fff" stroke="#d1d9e0"/>
+  <text x="340" y="220" class="hs">Route by model name</text>
+  <text x="340" y="241" class="s">the agent's model picker is the router: no client configuration</text>
+
+  <rect x="320" y="266" width="252" height="96" rx="10" fill="#ddf4ff" stroke="#0969da"/>
+  <text x="340" y="290" class="hs">One shared translator</text>
+  <text x="340" y="310" class="s">Anthropic ⇄ OpenAI: system,</text>
+  <text x="340" y="328" class="s">tool_use, tool_result, tool_choice,</text>
+  <text x="340" y="346" class="s">exact Anthropic SSE sequence</text>
+
+  <rect x="584" y="266" width="262" height="96" rx="10" fill="#fff" stroke="#d1d9e0"/>
+  <text x="604" y="290" class="hs">Native pass-through</text>
+  <text x="604" y="310" class="s"><tspan class="m">anthropic.*</tspan> models on Bedrock:</text>
+  <text x="604" y="328" class="s">request untouched, stream bytes</text>
+  <text x="604" y="346" class="s">relayed as-is</text>
+
+  <!-- providers -->
+  <text x="930" y="122" class="z">PROVIDERS</text>
+  <rect x="930" y="140" width="270" height="70" rx="10" fill="#fff" stroke="#d1d9e0"/>
+  <text x="950" y="166" class="hs">AWS Bedrock · Mantle</text>
+  <text x="950" y="188" class="s">default · GLM-5, Claude (<tspan class="m">anthropic.*</tspan>)</text>
+  <rect x="930" y="222" width="270" height="70" rx="10" fill="#fff" stroke="#d1d9e0"/>
+  <text x="950" y="248" class="hs">Azure OpenAI</text>
+  <text x="950" y="270" class="m">gpt-4.1 · azure · *-sol</text>
+  <rect x="930" y="304" width="270" height="70" rx="10" fill="#fff" stroke="#d1d9e0"/>
+  <text x="950" y="330" class="hs">OpenRouter</text>
+  <text x="950" y="352" class="m">deepseek · qwen · aliases</text>
+
+  <line x1="860" y1="210" x2="926" y2="175" stroke="#0969da" stroke-width="2" marker-end="url(#b)"/>
+  <line x1="860" y1="240" x2="926" y2="257" stroke="#0969da" stroke-width="2" marker-end="url(#b)"/>
+  <line x1="860" y1="270" x2="926" y2="339" stroke="#0969da" stroke-width="2" marker-end="url(#b)"/>
+  <text x="1065" y="398" text-anchor="middle" class="l">Azure retries honour Retry-After</text>
+
+  <!-- side effects -->
+  <line x1="580" y1="376" x2="580" y2="436" stroke="#8250df" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#p)"/>
+  <text x="592" y="414" class="lp">fire-and-forget, never awaited</text>
+
+  <text x="40" y="430" class="z">SIDE EFFECTS · NEVER BLOCK A REQUEST</text>
+  <rect x="40" y="446" width="370" height="150" rx="12" fill="#fff" stroke="#d1d9e0"/>
+  <text x="60" y="474" class="hs">Execution traces → Postgres</text>
+  <text x="60" y="498" class="s">routing, prompt-build, adapter and total</text>
+  <text x="60" y="516" class="s">latency per request, append-only</text>
+  <rect x="60" y="536" width="330" height="40" rx="7" fill="#f6f8fa" stroke="#d1d9e0"/>
+  <text x="225" y="561" text-anchor="middle" class="s">a database outage can't slow a request</text>
+
+  <rect x="435" y="446" width="370" height="150" rx="12" fill="#fff" stroke="#d1d9e0"/>
+  <text x="455" y="474" class="hs">Prompt-cache accounting</text>
+  <text x="455" y="498" class="s">cache reads and writes normalised to the</text>
+  <text x="455" y="516" class="s">Anthropic usage shape, hit rates logged</text>
+  <rect x="455" y="536" width="330" height="40" rx="7" fill="#f6f8fa" stroke="#d1d9e0"/>
+  <text x="620" y="561" text-anchor="middle" class="m">cache_read_input_tokens</text>
+
+  <rect x="830" y="446" width="370" height="150" rx="12" fill="#fff" stroke="#d1d9e0"/>
+  <text x="850" y="474" class="hs">Telegram mirror (optional)</text>
+  <text x="850" y="498" class="s">prompts and replies per workspace topic,</text>
+  <text x="850" y="516" class="s">to follow a long session from a phone</text>
+  <rect x="850" y="536" width="330" height="40" rx="7" fill="#ffebe9" stroke="#ffcecb"/>
+  <text x="1015" y="561" text-anchor="middle" class="lk" style="fill:#cf222e">keys, tokens, passwords redacted first</text>
+</svg>

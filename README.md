@@ -2,23 +2,7 @@
 
 **An LLM gateway for coding agents.** aiFlow speaks the Anthropic Messages API and the OpenAI Chat Completions / Responses APIs, so Claude Code, VS Code agents and OpenHands can point at it unchanged. Behind it, each request is routed to **AWS Bedrock** (via the bedrock-mantle endpoint), **Azure OpenAI** or **OpenRouter**, traced to Postgres, and optionally mirrored to Telegram so a long agent session can be followed from a phone.
 
-```
-Claude Code / VS Code / OpenHands
-        │  Anthropic or OpenAI wire format
-        ▼
-┌──────────────────────────── aiFlow (Express) ────────────────────────────┐
-│  /v1/messages   /v1/chat/completions   /v1/responses   /v1/completions   │
-│        │                                                                 │
-│   route by model name ──► Bedrock Mantle │ Azure OpenAI │ OpenRouter    │
-│        │                                                                 │
-│   translation: Anthropic ⇄ OpenAI (text, tool_use, tool_result, SSE)     │
-│        │                                                                 │
-│   side effects (never block the response):                               │
-│     • execution trace → Postgres (fire-and-forget)                       │
-│     • prompt-cache usage accounting                                      │
-│     • redacted mirror of prompt/response → Telegram topics               │
-└──────────────────────────────────────────────────────────────────────────┘
-```
+<p align="center"><img src="docs/images/gateway.svg" alt="Claude Code, VS Code agents and OpenHands call aiFlow in Anthropic or OpenAI format. aiFlow routes by model name to AWS Bedrock Mantle, Azure OpenAI or OpenRouter, through one shared Anthropic-OpenAI translator or native pass-through for Claude on Bedrock. Traces to Postgres, prompt-cache accounting and a redacted Telegram mirror never block a request." width="100%"></p>
 
 ## Why
 
