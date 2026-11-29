@@ -127,7 +127,6 @@ test('actual Bedrock call forwards optional signal and never reads/logs HTTP err
   const logs = [];
   stub(t, '../dist/models', { STATIC_MODEL_ID: 'fixture-model' });
   stub(t, '../dist/utils/logger', { logger: { warn: () => {}, error: (...args) => logs.push(args) } });
-  stub(t, '../dist/utils/redis-cache', {});
   stub(t, '../dist/utils/sound-notification', {});
   stub(t, '../dist/utils/voice-summary', {});
   stub(t, '../dist/utils/prompt-cache-usage', { logPromptCacheUsage: () => {} });

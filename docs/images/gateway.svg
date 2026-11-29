@@ -86,8 +86,8 @@
   <text x="40" y="430" class="z">SIDE EFFECTS · NEVER BLOCK A REQUEST</text>
   <rect x="40" y="446" width="370" height="150" rx="12" fill="#fff" stroke="#d1d9e0"/>
   <text x="60" y="474" class="hs">Execution traces → Postgres</text>
-  <text x="60" y="498" class="s">routing, prompt-build, adapter and total</text>
-  <text x="60" y="516" class="s">latency per request, append-only</text>
+  <text x="60" y="498" class="s">routing, provider and total time per</text>
+  <text x="60" y="516" class="s">request; trace ID in x-trace-id</text>
   <rect x="60" y="536" width="330" height="40" rx="7" fill="#f6f8fa" stroke="#d1d9e0"/>
   <text x="225" y="561" text-anchor="middle" class="s">a database outage can't slow a request</text>
 

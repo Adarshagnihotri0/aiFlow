@@ -6,7 +6,6 @@
 
 import type { Response } from 'express';
 import { logger } from './utils/logger';
-import { cacheStreamResponse, clearStreamCache, generateRequestId } from './utils/redis-cache';
 import { playChatCompletionSoundAsync } from './utils/sound-notification';
 import { speakSummary } from './utils/voice-summary';
 import { logPromptCacheUsage, toAnthropicInputUsage } from './utils/prompt-cache-usage';
@@ -129,25 +128,19 @@ export async function invokeModelStream(
   onTextDelta?: (text: string) => void,
 ): Promise<string[]> {
   const deployment = deploymentName();
-  const requestId = generateRequestId();
   const payload = normalizeAzurePayload({ ...anthropicToOpenAIRequest(body, deployment), stream: true }, deployment);
 
-  try {
-    const upstream = await postWithRetry(deployment, payload);
-    beginSseResponse(res);
-    const encoder = new AnthropicSseEncoder((chunk) => res.write(chunk), deployment, (text) => {
-      onTextDelta?.(text);
-      void cacheStreamResponse(requestId, text);
-    });
-    encoder.start();
-    await readSseStream(requireBody(upstream), { onEvent: (event) => encoder.push(event) });
-    const { text } = encoder.finish();
-    res.end();
-    playChatCompletionSoundAsync();
-    return text;
-  } finally {
-    await clearStreamCache(requestId);
-  }
+  const upstream = await postWithRetry(deployment, payload);
+  beginSseResponse(res);
+  const encoder = new AnthropicSseEncoder((chunk) => res.write(chunk), deployment, (text) => {
+    onTextDelta?.(text);
+  });
+  encoder.start();
+  await readSseStream(requireBody(upstream), { onEvent: (event) => encoder.push(event) });
+  const { text } = encoder.finish();
+  res.end();
+  playChatCompletionSoundAsync();
+  return text;
 }
 
 // ── OpenAI format ─────────────────────────────────────────────────────────────
@@ -170,26 +163,20 @@ export async function invokeModelStreamOpenAI(
   onTextDelta?: (text: string) => void,
 ): Promise<string[]> {
   const deployment = deploymentName();
-  const requestId = generateRequestId();
   const text: string[] = [];
 
-  try {
-    const upstream = await postWithRetry(deployment, normalizeAzurePayload({ ...body, stream: true }, deployment));
-    beginSseResponse(res);
-    await readSseStream(requireBody(upstream), {
-      onRawChunk: (chunk) => res.write(chunk),
-      onEvent: (event) => {
-        const delta = openAIDeltaText(event);
-        if (!delta) return;
-        text.push(delta);
-        onTextDelta?.(delta);
-        void cacheStreamResponse(requestId, delta);
-      },
-    });
-    res.end();
-  } finally {
-    await clearStreamCache(requestId);
-  }
+  const upstream = await postWithRetry(deployment, normalizeAzurePayload({ ...body, stream: true }, deployment));
+  beginSseResponse(res);
+  await readSseStream(requireBody(upstream), {
+    onRawChunk: (chunk) => res.write(chunk),
+    onEvent: (event) => {
+      const delta = openAIDeltaText(event);
+      if (!delta) return;
+      text.push(delta);
+      onTextDelta?.(delta);
+    },
+  });
+  res.end();
 
   playChatCompletionSoundAsync();
   speakSummaryInBackground(text.join(''));

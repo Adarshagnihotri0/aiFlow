@@ -13,7 +13,6 @@
 import type { Response } from 'express';
 import { STATIC_MODEL_ID } from './models';
 import { logger } from './utils/logger';
-import { cacheStreamResponse, clearStreamCache, generateRequestId } from './utils/redis-cache';
 import { playChatCompletionSoundAsync } from './utils/sound-notification';
 import { speakSummary } from './utils/voice-summary';
 import { logPromptCacheUsage, toAnthropicInputUsage } from './utils/prompt-cache-usage';
@@ -89,11 +88,6 @@ function requireBody(res: globalThis.Response): ReadableStream<Uint8Array> {
   return res.body as ReadableStream<Uint8Array>;
 }
 
-/** Record a streamed text chunk in Redis. Failures are logged inside the cache layer, never thrown. */
-function cacheChunk(requestId: string, text: string): void {
-  void cacheStreamResponse(requestId, text);
-}
-
 // ── Anthropic format ──────────────────────────────────────────────────────────
 
 /** Non-streaming Anthropic Messages request. */
@@ -113,56 +107,48 @@ export async function invokeModel(body: JsonObject): Promise<JsonObject> {
 
 /**
  * Streaming Anthropic Messages request. Native Claude streams are passed through byte for
- * byte; other models are re-encoded from OpenAI chunks. Text deltas are mirrored to Redis
- * and to `onTextDelta` either way.
+ * byte; other models are re-encoded from OpenAI chunks. Text deltas go to
+ * `onTextDelta` either way.
  */
 export async function invokeModelStream(
   body: JsonObject,
   res: Response,
   onTextDelta?: (text: string) => void,
 ): Promise<string[]> {
-  const requestId = generateRequestId();
-  const onText = (text: string): void => {
-    onTextDelta?.(text);
-    cacheChunk(requestId, text);
-  };
+  const onText = (text: string): void => onTextDelta?.(text);
   let text: string[] = [];
   let stopReason = 'end_turn';
   let toolCount = 0;
 
-  try {
-    if (IS_NATIVE_ANTHROPIC_MODEL) {
-      const upstream = await postMantle('/anthropic/v1/messages', anthropicHeaders(), {
-        ...body,
-        model: STATIC_MODEL_ID,
-        stream: true,
-      });
-      beginSseResponse(res);
-      await readSseStream(requireBody(upstream), {
-        onRawChunk: (chunk) => res.write(chunk),
-        onEvent: (event) => {
-          const delta = anthropicDeltaText(event);
-          if (!delta) return;
-          text.push(delta);
-          onText(delta);
-        },
-      });
-      res.end();
-    } else {
-      const upstream = await postMantle('/v1/chat/completions', openaiHeaders(), {
-        ...anthropicToOpenAIRequest(body, STATIC_MODEL_ID),
-        stream: true,
-      });
-      beginSseResponse(res);
-      const encoder = new AnthropicSseEncoder((chunk) => res.write(chunk), STATIC_MODEL_ID, onText);
-      encoder.start();
-      await readSseStream(requireBody(upstream), { onEvent: (event) => encoder.push(event) });
-      const summary = encoder.finish();
-      res.end();
-      ({ text, stopReason, toolCount } = summary);
-    }
-  } finally {
-    await clearStreamCache(requestId);
+  if (IS_NATIVE_ANTHROPIC_MODEL) {
+    const upstream = await postMantle('/anthropic/v1/messages', anthropicHeaders(), {
+      ...body,
+      model: STATIC_MODEL_ID,
+      stream: true,
+    });
+    beginSseResponse(res);
+    await readSseStream(requireBody(upstream), {
+      onRawChunk: (chunk) => res.write(chunk),
+      onEvent: (event) => {
+        const delta = anthropicDeltaText(event);
+        if (!delta) return;
+        text.push(delta);
+        onText(delta);
+      },
+    });
+    res.end();
+  } else {
+    const upstream = await postMantle('/v1/chat/completions', openaiHeaders(), {
+      ...anthropicToOpenAIRequest(body, STATIC_MODEL_ID),
+      stream: true,
+    });
+    beginSseResponse(res);
+    const encoder = new AnthropicSseEncoder((chunk) => res.write(chunk), STATIC_MODEL_ID, onText);
+    encoder.start();
+    await readSseStream(requireBody(upstream), { onEvent: (event) => encoder.push(event) });
+    const summary = encoder.finish();
+    res.end();
+    ({ text, stopReason, toolCount } = summary);
   }
 
   if (stopReason === 'end_turn') {
@@ -224,32 +210,26 @@ export async function invokeModelStreamOpenAI(
   res: Response,
   onTextDelta?: (text: string) => void,
 ): Promise<string[]> {
-  const requestId = generateRequestId();
   const text: string[] = [];
   let finishReason: string | undefined;
 
-  try {
-    const upstream = await postMantle('/v1/chat/completions', openaiHeaders(), {
-      ...buildOpenAIPayload(body),
-      stream: true,
-    });
-    beginSseResponse(res);
-    await readSseStream(requireBody(upstream), {
-      onRawChunk: (chunk) => res.write(chunk),
-      onEvent: (event) => {
-        const reason = (event as OpenAICompletion)?.choices?.[0]?.finish_reason;
-        if (typeof reason === 'string') finishReason = reason;
-        const delta = openAIDeltaText(event);
-        if (!delta) return;
-        text.push(delta);
-        onTextDelta?.(delta);
-        cacheChunk(requestId, delta);
-      },
-    });
-    res.end();
-  } finally {
-    await clearStreamCache(requestId);
-  }
+  const upstream = await postMantle('/v1/chat/completions', openaiHeaders(), {
+    ...buildOpenAIPayload(body),
+    stream: true,
+  });
+  beginSseResponse(res);
+  await readSseStream(requireBody(upstream), {
+    onRawChunk: (chunk) => res.write(chunk),
+    onEvent: (event) => {
+      const reason = (event as OpenAICompletion)?.choices?.[0]?.finish_reason;
+      if (typeof reason === 'string') finishReason = reason;
+      const delta = openAIDeltaText(event);
+      if (!delta) return;
+      text.push(delta);
+      onTextDelta?.(delta);
+    },
+  });
+  res.end();
 
   if (finishReason !== 'tool_calls') {
     playChatCompletionSoundAsync();

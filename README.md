@@ -14,7 +14,7 @@ Coding agents are hard-wired to one vendor's API. I wanted to run them against w
 - **Native pass-through where possible.** Claude models on Bedrock (`anthropic.*`) get the Anthropic request untouched and their stream bytes relayed as-is; only other models are translated.
 - **Model routing.** The model name picks the provider: `azure`, `gpt-4.1` or `-sol` go to Azure; `deepseek`, `qwen` or mapped aliases go to OpenRouter; anything else goes to Bedrock (`BEDROCK_DEFAULT_MODEL` when none is named). Azure calls retry with backoff and honour `Retry-After`.
 - **Error semantics agents understand.** Upstream throttling surfaces as an Anthropic-shaped `rate_limit_error` with `Retry-After`, so the client backs off instead of failing the session.
-- **Execution traces.** Every request writes routing, prompt-build, adapter and total latency to an append-only Postgres table (`migrations/`). Writes are scheduled with `setImmediate` and never awaited: a database outage cannot slow or fail a request.
+- **Execution traces.** With `DATABASE_URL` set, every model request writes one row to an append-only Postgres table (`migrations/`): routing time, provider time (whole stream included), total time, status and error. The trace ID comes back in the `x-trace-id` header. No prompt or response text is stored, and writes are never awaited: a database outage cannot slow or fail a request.
 - **Prompt-cache accounting.** Normalises cache-read / cache-write token usage across providers into the Anthropic `usage` shape and logs hit rates.
 - **Telegram operations (optional).** Mirrors prompts and streamed replies into per-workspace forum topics. Secrets are redacted first: private keys, bot tokens, bearer tokens, AWS keys, `sk-`/`ghp_`/`xox*` tokens, credentials in URLs and `password=`-style assignments. Long messages are chunked to Telegram's limit. Action commands are restricted to allow-listed user IDs and one configured workspace.
 
@@ -30,13 +30,13 @@ Coding agents are hard-wired to one vendor's API. I wanted to run them against w
 
 ## Run it
 
-Requires Node 20+, a Bedrock API key (`BEDROCK_MANTLE_API_KEY`), and optionally Postgres, Redis, Azure OpenAI or OpenRouter credentials.
+Requires Node 20+, a Bedrock API key (`BEDROCK_MANTLE_API_KEY`), and optionally Postgres, Azure OpenAI or OpenRouter credentials.
 
 ```bash
-cp .env.example .env      # AWS_REGION, BEDROCK_MANTLE_API_KEY; optional AZURE_*, OPENROUTER_API_KEY, DATABASE_URL, TELEGRAM_*
+cp .env.example .env      # AWS_REGION, BEDROCK_MANTLE_API_KEY; optional PROXY_API_KEY, AZURE_*, OPENROUTER_API_KEY, DATABASE_URL, TELEGRAM_*
 npm ci
 npm run build
-psql "$DATABASE_URL" -f migrations/001_create_execution_traces.sql -f migrations/002_add_project_root.sql   # optional
+psql "$DATABASE_URL" -f migrations/001_create_execution_traces.sql -f migrations/002_add_project_root.sql   # optional: traces
 npm start                 # listens on $PORT (default 3000)
 ```
 
@@ -70,9 +70,9 @@ src/
   bedrock.ts           Bedrock Mantle provider (native Claude pass-through or translated)
   azure-client.ts      Azure OpenAI provider with retry/backoff
   openrouter-client.ts OpenRouter provider and model aliases
-  db/                  Postgres pool and async trace writes
   services/            Telegram forwarding, progress, briefings, action inbox
-  utils/               SSE parsing, logging, async Express handlers, cache accounting, Redis
+  tracing.ts           execution traces: one row per request, fire-and-forget
+  utils/               SSE parsing, logging, async Express handlers, cache accounting
 migrations/            Postgres schema for execution traces
 learning-portal/       "Fieldnotes": a separate local app for reviewing sessions (own README and tests)
 docs/                  Architecture, flow diagrams and Telegram details
@@ -80,4 +80,4 @@ docs/                  Architecture, flow diagrams and Telegram details
 
 ## Status
 
-Personal infrastructure I use daily with Claude Code and OpenHands. Single-user by design: there is no multi-tenant auth in front of the proxy, so bind it to localhost or a private network.
+Personal infrastructure I use daily with Claude Code and OpenHands. Single-user by design: it listens on 127.0.0.1 by default. To reach it from another device (the LAN clipboard, say), set `HOST=0.0.0.0` together with `PROXY_API_KEY`; every `/v1` route then requires the key, and the proxy warns at startup if you open it without one.

@@ -1,11 +1,11 @@
 {
   "name": "bedrock-proxy",
   "version": "1.0.0",
-  "description": "Anthropic-compatible proxy for AWS Bedrock — integrates with Claude Code",
+  "description": "Anthropic-compatible proxy for AWS Bedrock \u2014 integrates with Claude Code",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test --test-concurrency=1 scripts/test-translation.js && node scripts/test-prompt-cache.js && npm run test:telegram:run",
+    "test": "npm run build && node --test --test-concurrency=1 scripts/test-translation.js scripts/test-server.js && node scripts/test-prompt-cache.js && npm run test:telegram:run",
     "test:prompt-cache": "npm run build && node scripts/test-prompt-cache.js",
     "test:telegram": "npm run build && node --test --test-concurrency=1 scripts/test-telegram-actions.js scripts/test-telegram-progress.js scripts/test-telegram-integration.js scripts/test-telegram-briefing.js scripts/test-telegram-inference.js scripts/test-telegram-commands.js",
     "test:telegram-briefing": "npm run build && node --test scripts/test-telegram-briefing.js",
@@ -22,17 +22,13 @@
     "@elevenlabs/elevenlabs-js": "^2.63.0",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
-    "ioredis": "^5.11.1",
     "pg": "^8.22.0",
-    "uuid": "^14.0.1",
     "winston": "^3.19.0"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
-    "@types/ioredis": "^4.28.10",
     "@types/node": "^20.14.0",
     "@types/pg": "^8.20.0",
-    "@types/uuid": "^10.0.0",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "eslint": "^8.57.1",

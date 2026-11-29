@@ -1,5 +1,7 @@
-import { logger } from './utils/logger';
+import { timingSafeEqual } from 'crypto';
 import express from 'express';
+import { traceMiddleware } from './tracing';
+import { logger } from './utils/logger';
 import { invokeModel, invokeModelStream, invokeModelOpenAI, invokeModelStreamOpenAI } from './bedrock';
 import { invokeModel as invokeModelAzure, invokeModelStream as invokeModelStreamAzure, invokeModelOpenAI as invokeModelOpenAIAzure, invokeModelStreamOpenAI as invokeModelStreamOpenAIAzure } from './azure-client';
 import { AVAILABLE_MODELS, STATIC_MODEL_ID } from './models';
@@ -39,6 +41,7 @@ function sendProxyError(res: express.Response, err: unknown, format: 'anthropic'
   const message = err instanceof Error ? err.message : String(err);
   const type = status === 429 ? 'rate_limit_error' : 'proxy_error';
   logger.error('proxy error', { status, message });
+  (res.req as express.Request | undefined)?.trace?.fail(message);
 
   if (res.headersSent) {
     if (format === 'anthropic') {
@@ -69,9 +72,26 @@ async function forwardLiveStream(
   }
 }
 
+/**
+ * When PROXY_API_KEY is set, every /v1 route requires it, as `x-api-key` (Claude Code sends
+ * ANTHROPIC_API_KEY this way) or `Authorization: Bearer`. The proxy spends your provider keys.
+ */
+function requireProxyKey(expected: string): express.RequestHandler {
+  const want = Buffer.from(expected);
+  return (req, res, next) => {
+    const header = req.get('x-api-key') ?? req.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+    const got = Buffer.from(header);
+    if (got.length === want.length && timingSafeEqual(got, want)) return next();
+    res.status(401).json({ type: 'error', error: { type: 'authentication_error', message: 'invalid or missing API key' } });
+  };
+}
+
 const app = express();
+app.disable('x-powered-by');
 installLanClipboardRoutes(app);
+if (process.env.PROXY_API_KEY) app.use('/v1', requireProxyKey(process.env.PROXY_API_KEY));
 app.use(express.json({ limit: '10mb' }));
+app.use(traceMiddleware);
 
 // ── Request log (metadata only: bodies carry prompts and must not be logged) ──
 app.use((req, _res, next) => {
@@ -92,6 +112,7 @@ app.get('/v1/models', (_req, res) => {
 // ── Anthropic messages endpoint ───────────────────────────────────────────────
 app.post('/v1/messages', async (req, res) => {
   try {
+    req.trace?.routed();
     const body = req.body as Record<string, unknown>;
     const isStream = body['stream'] === true;
     const model = body['model'] as string | undefined;
@@ -140,6 +161,7 @@ app.post('/v1/messages', async (req, res) => {
 // ── Legacy completions → convert to chat/completions ─────────────────────────
 app.post('/v1/completions', async (req, res) => {
   try {
+    req.trace?.routed();
     const body = req.body as Record<string, unknown>;
     const prompt = typeof body['prompt'] === 'string' ? body['prompt'] : '';
     const chatBody: Record<string, unknown> = { ...body, messages: [{ role: 'user', content: prompt }] };
@@ -165,6 +187,7 @@ app.post('/v1/completions', async (req, res) => {
 // ── OpenAI chat/completions endpoint ─────────────────────────────────────────
 app.post('/v1/chat/completions', async (req, res) => {
   try {
+    req.trace?.routed();
     const body = req.body as Record<string, unknown>;
     const isStream = body['stream'] === true;
     const model = body['model'] as string | undefined;
@@ -291,6 +314,7 @@ function responsesApiToChatCompletions(body: Record<string, unknown>): Record<st
 
 app.post('/v1/responses', async (req, res) => {
   try {
+    req.trace?.routed();
     const rawBody = req.body as Record<string, unknown>;
     const body = responsesApiToChatCompletions(rawBody);
     const isStream = body['stream'] === true;
