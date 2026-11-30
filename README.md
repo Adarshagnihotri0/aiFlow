@@ -1,4 +1,4 @@
-# aiFlow
+# AWS LLM Gateway
 
 **An LLM gateway for coding agents.** aiFlow speaks the Anthropic Messages API and the OpenAI Chat Completions / Responses APIs, so Claude Code, VS Code agents and OpenHands can point at it unchanged. Behind it, each request is routed to **AWS Bedrock** (via the bedrock-mantle endpoint), **Azure OpenAI** or **OpenRouter**, traced to Postgres, and optionally mirrored to Telegram so a long agent session can be followed from a phone.
 
